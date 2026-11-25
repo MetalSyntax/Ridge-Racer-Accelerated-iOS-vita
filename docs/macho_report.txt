@@ -1,0 +1,313 @@
+Binario: /Volumes/TOSHIBA EXT/PSVITA Develop/Ridge-Racer-Accelerated-iOS-vita/ridgeracer_extract/Payload/Ridge.app/Ridge (armv7)
+FairPlay cryptid: 0 (descifrado)
+Rango imagen: 0x1000-0xda000
+Rebase: 3696 palabras -> /Volumes/TOSHIBA EXT/PSVITA Develop/Ridge-Racer-Accelerated-iOS-vita/ux0_data/ridgeracer/rebase.bin
+  __cfstring           cstr           125
+  __const              bss-interior   1
+  __const              cstr           326
+  __const              func           458
+  __const              interior       2
+  __const              sym            115
+  __data               bss-interior   3
+  __data               cstr           208
+  __data               func           42
+  __data               interior       23
+  __data               sym            1
+  __dyld               sym            4
+  __gcc_except_tab     bss-interior   1
+  __gcc_except_tab     interior       1
+  __mod_init_func      func           56
+  __nl_symbol_ptr      local          144
+  __objc_classlist     sym            19
+  __objc_classrefs     sym            17
+  __objc_const         cstr           1036
+  __objc_const         func           283
+  __objc_const         interior       86
+  __objc_const         sym            99
+  __objc_data          interior       38
+  __objc_data          sym            19
+  __objc_protolist     interior       12
+  __objc_selrefs       cstr           361
+  __objc_superrefs     sym            14
+  __symbol_stub4       la_ptr         202
+Rechazadas (en rango, sin símbolo válido): {'__gcc_except_tab': 68, '__const': 6, '__dyld': 1, '__data': 549}
+Objetos descartados (tablas mixtas): 3
+  __ZN2Is8CHuffman8Bin2huffE ok=6 malas=344
+  __ZN7NSelect8imageTblE ok=2 malas=119
+  __ZN6Game2D8imageTblE ok=1 malas=62
+Relocs externas: 369; imports únicos: 275
+  _AUGraphAddNode
+  _AUGraphClose
+  _AUGraphConnectNodeInput
+  _AUGraphInitialize
+  _AUGraphIsRunning
+  _AUGraphNodeInfo
+  _AUGraphOpen
+  _AUGraphSetNodeInputCallback
+  _AUGraphStart
+  _AUGraphStop
+  _AUGraphUninitialize
+  _AudioFileClose
+  _AudioFileGetProperty
+  _AudioFileOpenURL
+  _AudioFileReadBytes
+  _AudioFileReadPackets
+  _AudioQueueAddPropertyListener
+  _AudioQueueAllocateBuffer
+  _AudioQueueDispose
+  _AudioQueueEnqueueBufferWithParameters
+  _AudioQueueGetProperty
+  _AudioQueueNewOutput
+  _AudioQueueReset
+  _AudioQueueSetParameter
+  _AudioQueueSetProperty
+  _AudioQueueStart
+  _AudioQueueStop
+  _AudioSessionInitialize
+  _AudioSessionSetActive
+  _AudioSessionSetProperty
+  _AudioUnitSetParameter
+  _AudioUnitSetProperty
+  _CAShow
+  _CC_SHA1
+  _CFAbsoluteTimeGetCurrent
+  _CFArrayAppendValue
+  _CFArrayCreateMutable
+  _CFArrayGetCount
+  _CFArrayGetValueAtIndex
+  _CFArrayRemoveAllValues
+  _CFRelease
+  _CFRunLoopGetCurrent
+  _CFURLCreateFromFileSystemRepresentation
+  _CGAffineTransformMakeRotation
+  _CGBitmapContextCreate
+  _CGColorSpaceCreateDeviceGray
+  _CGColorSpaceRelease
+  _CGContextRelease
+  _CGContextScaleCTM
+  _CGContextSetGrayFillColor
+  _CGContextTranslateCTM
+  _DisposeAUGraph
+  _ExtAudioFileDispose
+  _ExtAudioFileGetProperty
+  _ExtAudioFileOpenURL
+  _ExtAudioFileRead
+  _ExtAudioFileSetProperty
+  _GKPlayerAuthenticationDidChangeNotificationName
+  _MPMediaItemPropertyTitle
+  _MPMoviePlayerContentPreloadDidFinishNotification
+  _MPMoviePlayerPlaybackDidFinishNotification
+  _MPMusicPlayerControllerNowPlayingItemDidChangeNotification
+  _NSClassFromString
+  _NSLog
+  _NSSearchPathForDirectoriesInDomains
+  _NewAUGraph
+  _OBJC_CLASS_$_AVAudioSession
+  _OBJC_CLASS_$_CAEAGLLayer
+  _OBJC_CLASS_$_EAGLContext
+  _OBJC_CLASS_$_GKAchievement
+  _OBJC_CLASS_$_GKAchievementViewController
+  _OBJC_CLASS_$_GKLeaderboard
+  _OBJC_CLASS_$_GKLeaderboardViewController
+  _OBJC_CLASS_$_GKLocalPlayer
+  _OBJC_CLASS_$_GKPlayer
+  _OBJC_CLASS_$_GKScore
+  _OBJC_CLASS_$_MPMediaPickerController
+  _OBJC_CLASS_$_MPMoviePlayerController
+  _OBJC_CLASS_$_MPMoviePlayerViewController
+  _OBJC_CLASS_$_MPMusicPlayerController
+  _OBJC_CLASS_$_NSArray
+  _OBJC_CLASS_$_NSAssertionHandler
+  _OBJC_CLASS_$_NSAutoreleasePool
+  _OBJC_CLASS_$_NSBundle
+  _OBJC_CLASS_$_NSDictionary
+  _OBJC_CLASS_$_NSMutableDictionary
+  _OBJC_CLASS_$_NSNotificationCenter
+  _OBJC_CLASS_$_NSNumber
+  _OBJC_CLASS_$_NSNumberFormatter
+  _OBJC_CLASS_$_NSObject
+  _OBJC_CLASS_$_NSRunLoop
+  _OBJC_CLASS_$_NSSet
+  _OBJC_CLASS_$_NSString
+  _OBJC_CLASS_$_NSThread
+  _OBJC_CLASS_$_NSTimer
+  _OBJC_CLASS_$_NSURL
+  _OBJC_CLASS_$_SKPayment
+  _OBJC_CLASS_$_SKPaymentQueue
+  _OBJC_CLASS_$_SKProductsRequest
+  _OBJC_CLASS_$_UIAccelerometer
+  _OBJC_CLASS_$_UIActionSheet
+  _OBJC_CLASS_$_UIActivityIndicatorView
+  _OBJC_CLASS_$_UIAlertView
+  _OBJC_CLASS_$_UIApplication
+  _OBJC_CLASS_$_UIColor
+  _OBJC_CLASS_$_UIDevice
+  _OBJC_CLASS_$_UIFont
+  _OBJC_CLASS_$_UILabel
+  _OBJC_CLASS_$_UIScreen
+  _OBJC_CLASS_$_UIView
+  _OBJC_CLASS_$_UIViewController
+  _OBJC_METACLASS_$_GKLeaderboardViewController
+  _OBJC_METACLASS_$_NSObject
+  _OBJC_METACLASS_$_UIView
+  _OBJC_METACLASS_$_UIViewController
+  _SCNetworkReachabilityCreateWithAddress
+  _SCNetworkReachabilityCreateWithName
+  _SCNetworkReachabilityGetFlags
+  _SCNetworkReachabilityScheduleWithRunLoop
+  _SCNetworkReachabilitySetCallback
+  _SCNetworkReachabilityUnscheduleFromRunLoop
+  _UIApplicationMain
+  _UIGraphicsPopContext
+  _UIGraphicsPushContext
+  _UIKeyboardDidHideNotification
+  __Block_object_assign
+  __Block_object_dispose
+  __NSConcreteStackBlock
+  __Unwind_SjLj_Register
+  __Unwind_SjLj_Resume
+  __Unwind_SjLj_Unregister
+  __ZTIi
+  __ZTVN10__cxxabiv117__class_type_infoE
+  __ZTVN10__cxxabiv120__si_class_type_infoE
+  __ZdaPv
+  __ZdlPv
+  __Znam
+  __Znwm
+  ___CFConstantStringClassReference
+  ___assert_rtn
+  ___cxa_allocate_exception
+  ___cxa_atexit
+  ___cxa_begin_catch
+  ___cxa_call_unexpected
+  ___cxa_end_catch
+  ___cxa_pure_virtual
+  ___cxa_throw
+  ___divsi3
+  ___dynamic_cast
+  ___fixunsdfdi
+  ___floatundidf
+  ___gxx_personality_sj0
+  ___modsi3
+  ___udivsi3
+  __dispatch_main_q
+  __objc_empty_cache
+  __objc_empty_vtable
+  _alBufferData
+  _alDeleteBuffers
+  _alDeleteSources
+  _alGenBuffers
+  _alGenSources
+  _alGetError
+  _alGetSourcei
+  _alSourcePlay
+  _alSourceStop
+  _alSourcef
+  _alSourcei
+  _alcCreateContext
+  _alcMakeContextCurrent
+  _alcOpenDevice
+  _alcProcessContext
+  _alcSuspendContext
+  _atan2
+  _bcopy
+  _bzero
+  _calloc
+  _cosf
+  _dispatch_async
+  _exit
+  _fclose
+  _feof
+  _fopen
+  _fread
+  _free
+  _fwrite
+  _glActiveTexture
+  _glAlphaFunc
+  _glBindBuffer
+  _glBindFramebufferOES
+  _glBindRenderbufferOES
+  _glBindTexture
+  _glBlendEquationOES
+  _glBlendFunc
+  _glBufferData
+  _glCheckFramebufferStatusOES
+  _glClear
+  _glClearColor
+  _glClientActiveTexture
+  _glColor4f
+  _glColorMask
+  _glColorPointer
+  _glCompressedTexImage2D
+  _glDeleteBuffers
+  _glDeleteFramebuffersOES
+  _glDeleteRenderbuffersOES
+  _glDeleteTextures
+  _glDepthFunc
+  _glDepthMask
+  _glDepthRangef
+  _glDisable
+  _glDisableClientState
+  _glDiscardFramebufferEXT
+  _glDrawArrays
+  _glDrawElements
+  _glEnable
+  _glEnableClientState
+  _glFlush
+  _glFramebufferRenderbufferOES
+  _glFramebufferTexture2DOES
+  _glFrontFace
+  _glGenBuffers
+  _glGenFramebuffersOES
+  _glGenRenderbuffersOES
+  _glGenTextures
+  _glGetIntegerv
+  _glGetRenderbufferParameterivOES
+  _glLoadIdentity
+  _glLoadMatrixf
+  _glMatrixMode
+  _glRenderbufferStorageMultisampleAPPLE
+  _glRenderbufferStorageOES
+  _glResolveMultisampleFramebufferAPPLE
+  _glScissor
+  _glTexCoordPointer
+  _glTexEnvf
+  _glTexImage2D
+  _glTexParameterf
+  _glTranslatef
+  _glVertexPointer
+  _glViewport
+  _host_statistics
+  _inet_aton
+  _kCFAllocatorDefault
+  _kCFRunLoopCommonModes
+  _kCFRunLoopDefaultMode
+  _kEAGLColorFormatRGBA8
+  _kEAGLDrawablePropertyColorFormat
+  _kEAGLDrawablePropertyRetainedBacking
+  _mach_absolute_time
+  _mach_host_self
+  _malloc
+  _memcpy
+  _memmove
+  _memset
+  _objc_copyStruct
+  _objc_enumerationMutation
+  _objc_getProperty
+  _objc_msgSend
+  _objc_msgSendSuper2
+  _objc_msgSend_stret
+  _objc_setProperty
+  _pow
+  _printf
+  _puts
+  _rand
+  _sin
+  _sinf
+  _sprintf
+  _strcmp
+  _strcpy
+  _strlen
+  _sysctlbyname
+  _tanf
+  _vm_page_size
