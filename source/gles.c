@@ -91,6 +91,8 @@ static void *vbo_data(GLuint id) {
 }
 static void g_glBufferData(GLenum target, GLsizeiptr size, const void *data, GLenum usage) {
     GLuint id = target == GL_ARRAY_BUFFER ? bound_array_buffer : bound_element_buffer;
+    if (!id || size <= 0)
+        return;
     int free_slot = -1;
     for (int i = 0; i < MAX_VBO; i++) {
         if (vbo_copy[i].id == id) {
@@ -112,6 +114,8 @@ static void g_glBufferData(GLenum target, GLsizeiptr size, const void *data, GLe
 }
 static void g_glBufferSubData(GLenum target, GLintptr off, GLsizeiptr size, const void *data) {
     GLuint id = target == GL_ARRAY_BUFFER ? bound_array_buffer : bound_element_buffer;
+    if (!id || size <= 0)
+        return;
     for (int i = 0; i < MAX_VBO; i++)
         if (vbo_copy[i].id == id && off + size <= vbo_copy[i].size)
             memcpy((uint8_t *)vbo_copy[i].data + off, data, size);
@@ -370,7 +374,7 @@ static void trace_draw(const char *fn, GLenum mode, int count, int first) {
 enum { K_RACE = 2 };
 static uint8_t sh_kind[4096], prog_kind[4096];
 static GLuint cur_prog;
-static int race_frame, last_race;
+static int race_frame, last_race, fog_used;
 int gles_in_race(void) { return last_race; }
 static struct {
     GLuint prog;
@@ -873,6 +877,8 @@ static void g_glEnable(GLenum cap) {
         palette_on = 1;
         return;
     }
+    if (gles_api == 1 && cap == GL_FOG)
+        fog_used = 1;
     glEnable(cap);
     chk("glEnable", cap, 0);
 }
@@ -1130,15 +1136,40 @@ void gles_set_size(int w, int h) {
     l_info("vitaGL: drawable %dx%d -> pantalla %dx%d (rotación %d)", fb_w, fb_h, SCR_W, SCR_H, gles_rotation());
 }
 
+#include "vita_menu.h"
+
+extern int port_rotation;
+static void on_ridge_menu_apply(const vita_menu_config_t *cfg, void *ctx) {
+    (void)ctx;
+    opt_stretch = !cfg->aspect_original;
+    opt_filter = cfg->filter_nearest ? FILTER_SHARP : FILTER_BILINEAR;
+    port_rotation = (cfg->rotation == 1) ? 1 : (cfg->rotation == 2) ? 2 : PORT_ROTATION;
+    opt_msaa = (cfg->msaa == 2) ? 4 : (cfg->msaa == 1) ? 2 : 0;
+}
+
 void gles_init(void) {
     vglUseTripleBuffering(GL_FALSE);
     options_load(); // MSAA se fija acá (vitaGL lo aplica a la pantalla y a todos los FBO)
+    static const vita_menu_desc_t menu_desc = {
+        .game_title = "RIDGE RACER ACCELERATED",
+        .data_slug = "ridgeracer",
+        .app_version = "1.0.0",
+        .github_repo = "MetalSyntax/Ridge-Racer-Accelerated-iOS-vita",
+        .base_w = 320,
+        .base_h = 480,
+        .capabilities = VITA_CAP_ASPECT | VITA_CAP_FILTER | VITA_CAP_ROTATION | VITA_CAP_MSAA |
+                        VITA_CAP_SHADER | VITA_CAP_POWER_PROFILE | VITA_CAP_FPS_COUNTER |
+                        VITA_CAP_VSYNC | VITA_CAP_GITHUB_UPDATE | VITA_CAP_GITHUB_ISSUE,
+        .on_apply = on_ridge_menu_apply,
+    };
+    vita_menu_init(&menu_desc);
+    on_ridge_menu_apply(vita_menu_get_config(), NULL);
     // La caché de vitaGL se indexa por el GLSL original: al cambiar los bindings de varyings (abajo) hay que cambiar
     // de carpeta o reusa los GXP viejos. Subir el sufijo cada vez que cambien los vglAddSemanticBinding*.
     // sem2: sin hints de COLOR (el shader del auto se reescribe en g_glShaderSource); los GXP de sem1 traen otros
     // bindings y mezclarlos con shaders nuevos desalinea varyings.
     vglSetShaderCachePath("ux0:data/shader_cache/PSVAUDIRS-sem2");
-    vglInitExtended(0, SCR_W, SCR_H, GLES_POOL_MB * 1024 * 1024, options_msaa_mode());
+    vglInitExtended(0, SCR_W, SCR_H, GLES_POOL_MB * 1024 * 1024, vita_menu_msaa_mode());
     gles_set_size(fb_w, fb_h);
 }
 
@@ -1292,7 +1323,12 @@ void gles_present(void) {
     dump_frame(trace_frame && lit_state > 1);
     if (trace_frame)
         l_info("TRACE fin del frame (%d draws)", trace_n), trace_frame = 0;
-    last_race = race_frame, race_frame = 0;
+    static uint32_t prev_draws;
+    uint32_t frame_draws = draw_calls - prev_draws;
+    prev_draws = draw_calls;
+    last_race = race_frame || (gles_api == 1 && fog_used && frame_draws >= 180);
+    race_frame = 0;
+    fog_used = 0;
     if (lit_state == 1 || ((lit_state == 2 || lit_state == 3) && presents == lit_at + 150)) { // traza el siguiente
         lit_at = presents, lit_state++, lit_full = 0;
         trace_frame = 1, trace_n = 0, trace_max = 120, l_info("TRACE inicio del frame 3D %d", presents + 1);
@@ -1363,8 +1399,6 @@ void gles_present(void) {
     glLoadIdentity();
     if (!movie_tex && load_frac < 0) {
         draw_screen(); // juego: filtro y tamaño del menú de opciones
-        if (options_pending())
-            options_run(draw_screen);
     } else {
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
@@ -1405,6 +1439,8 @@ void gles_present(void) {
         glEnableClientState(GL_TEXTURE_COORD_ARRAY);
     }
     }
+    vita_menu_render();
+    vita_menu_mark_stable();
     PROF(P_SWAP, vglSwapBuffers(ime_active()));
     static uint64_t prof_t0, prof_frames;
     prof_frames++;

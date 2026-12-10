@@ -953,9 +953,173 @@ static int d___cxa_guard_acquire(uint8_t *g) { return *g == 0; }   // guarda de 
 static void d___cxa_guard_release(uint8_t *g) { *g = 1; }
 static void d___cxa_guard_abort(uint8_t *g) {}
 static void d___cxa_pure_virtual(void) { fatal_error("__cxa_pure_virtual"); }
-static void d_sjlj_noop(void *ctx) {}
-static void d_sjlj_resume(void *ctx) { fatal_error("excepción C++/ObjC lanzada (_Unwind_SjLj_Resume)"); }
-static void *d___cxa_allocate_exception(size_t n) { return calloc(1, n + 128); }
+
+// --- SjLj C++ exception handling (iOS ARMv6) ---
+extern void ml_sjlj_longjmp(void **jbuf) __attribute__((noreturn));
+typedef struct SjLj_Function_Context {
+    struct SjLj_Function_Context *prev;
+    int call_site;
+    uint32_t data[4]; // data[0]=obj, data[1]=selector
+    void *personality;
+    const uint8_t *lsda;
+    void *jbuf[5]; // jbuf[0]=r7, jbuf[1]=pc, jbuf[2]=sp
+} SjLj_Function_Context;
+
+typedef struct {
+    void *tinfo;
+    void (*dtor)(void *);
+    uint32_t magic; // 'EXCP'
+    uint32_t rethrown;
+} cxa_exc_hdr;
+
+static pthread_key_t sjlj_key;
+static pthread_key_t sjlj_caught_key;
+
+static void d_sjlj_register(SjLj_Function_Context *fc) {
+    if (!fc) return;
+    fc->prev = (SjLj_Function_Context *)pthread_getspecific(sjlj_key);
+    pthread_setspecific(sjlj_key, fc);
+}
+static void d_sjlj_unregister(SjLj_Function_Context *fc) {
+    if (!fc) return;
+    pthread_setspecific(sjlj_key, fc->prev);
+}
+
+static uint32_t sjlj_uleb128(const uint8_t **p) {
+    uint32_t v = 0, shift = 0;
+    uint8_t b;
+    do {
+        b = *(*p)++;
+        v |= (uint32_t)(b & 0x7f) << shift;
+        shift += 7;
+    } while (b & 0x80);
+    return v;
+}
+static int32_t sjlj_sleb128(const uint8_t **p) {
+    uint32_t v = 0, shift = 0;
+    uint8_t b;
+    do {
+        b = *(*p)++;
+        v |= (uint32_t)(b & 0x7f) << shift;
+        shift += 7;
+    } while (b & 0x80);
+    if (shift < 32 && (b & 0x40))
+        v |= (~0u << shift);
+    return (int32_t)v;
+}
+static void *sjlj_read_ttype(const uint8_t *tt_base, uint8_t tt_enc, int32_t idx) {
+    const uint8_t *entry = tt_base - idx * 4;
+    int32_t rel = *(const int32_t *)entry;
+    if (!rel) return NULL;
+    if ((tt_enc & 0x10) && macho_in_image((const void *)(uintptr_t)(uint32_t)rel))
+        rel -= (int32_t)MACHO_SLIDE; // rebase.bin deslizó un offset PC-relativo en __gcc_except_tab
+    uintptr_t addr = (tt_enc & 0x10) ? ((uintptr_t)entry + rel) : (uintptr_t)(uint32_t)rel;
+    if (addr < 0x80000000u)
+        return NULL;
+    if (tt_enc & 0x80)
+        return *(void **)addr;
+    return (void *)addr;
+}
+static int sjlj_type_match(void *catch_type, void *thrown_tinfo) {
+    if (!catch_type) return 1; // catch (...)
+    if (catch_type == thrown_tinfo) return 1;
+    if (thrown_tinfo) {
+        const char *n1 = ((const char **)catch_type)[1];
+        const char *n2 = ((const char **)thrown_tinfo)[1];
+        if (n1 && n2 && !strcmp(n1, n2))
+            return 1;
+    }
+    return 0;
+}
+
+__attribute__((noreturn)) static void sjlj_unwind(void *obj, void *tinfo, uintptr_t caller_lr) {
+    SjLj_Function_Context *fc = (SjLj_Function_Context *)pthread_getspecific(sjlj_key);
+    while (fc) {
+        int cs = fc->call_site;
+        if (cs > 0 && fc->lsda) {
+            const uint8_t *p = fc->lsda;
+            uint8_t lp_enc = *p++;
+            (void)lp_enc;
+            uint8_t tt_enc = *p++;
+            const uint8_t *tt_base = NULL;
+            if (tt_enc != 0xff) {
+                uint32_t tt_off = sjlj_uleb128(&p);
+                tt_base = p + tt_off;
+            }
+            uint8_t cs_enc = *p++;
+            (void)cs_enc;
+            uint32_t cs_len = sjlj_uleb128(&p);
+            const uint8_t *cs_end = p + cs_len;
+            const uint8_t *action_table = cs_end;
+
+            uint32_t cs_lp = 0, cs_action = 0;
+            int idx = 1;
+            while (p < cs_end) {
+                uint32_t lp = sjlj_uleb128(&p);
+                uint32_t act = sjlj_uleb128(&p);
+                if (idx == cs) {
+                    cs_lp = lp;
+                    cs_action = act;
+                    break;
+                }
+                idx++;
+            }
+            if (cs_lp != 0 || cs_action != 0) {
+                if (cs_action == 0) {
+                    // Cleanup-only landing pad
+                    fc->data[0] = (uint32_t)obj;
+                    fc->data[1] = 0;
+                    pthread_setspecific(sjlj_key, fc);
+                    ml_sjlj_longjmp(fc->jbuf);
+                } else {
+                    const uint8_t *ap = action_table + (cs_action - 1);
+                    int has_cleanup = 0;
+                    while (1) {
+                        int32_t ar_filter = sjlj_sleb128(&ap);
+                        const uint8_t *disp_ptr = ap;
+                        int32_t ar_disp = sjlj_sleb128(&ap);
+                        if (ar_filter == 0) {
+                            has_cleanup = 1;
+                        } else if (ar_filter > 0 && tt_base) {
+                            void *catch_type = sjlj_read_ttype(tt_base, tt_enc, ar_filter);
+                            if (sjlj_type_match(catch_type, tinfo)) {
+                                fc->data[0] = (uint32_t)obj;
+                                fc->data[1] = (uint32_t)ar_filter;
+                                pthread_setspecific(sjlj_key, fc);
+                                ml_sjlj_longjmp(fc->jbuf);
+                            }
+                        }
+                        if (ar_disp == 0) break;
+                        ap = disp_ptr + ar_disp;
+                    }
+                    if (has_cleanup) {
+                        fc->data[0] = (uint32_t)obj;
+                        fc->data[1] = 0;
+                        pthread_setspecific(sjlj_key, fc);
+                        ml_sjlj_longjmp(fc->jbuf);
+                    }
+                }
+            }
+        }
+        fc = fc->prev;
+    }
+    int val = obj ? *(int *)obj : 0;
+    fatal_error("throw de C++ del juego sin catch: typeinfo %p (macho 0x%08X), val=%d (0x%X), desde 0x%08X",
+                tinfo, (unsigned)((uintptr_t)tinfo - MACHO_SLIDE), val, (unsigned)val,
+                (unsigned)(caller_lr - MACHO_SLIDE));
+}
+
+static void *d___cxa_allocate_exception(size_t n) {
+    cxa_exc_hdr *h = calloc(1, sizeof(cxa_exc_hdr) + n + 64);
+    if (h) h->magic = 0x45584350;
+    return h ? (void *)(h + 1) : NULL;
+}
+static void d___cxa_free_exception(void *obj) {
+    if (!obj) return;
+    cxa_exc_hdr *h = (cxa_exc_hdr *)obj - 1;
+    if (h->magic == 0x45584350) free(h);
+    else free(obj);
+}
 // operator new en cero: en iOS los bloques grandes salen de páginas nuevas (ya en cero) y los juegos dependen de
 // eso (Real Soccer: CAnimationManager, 238 KB, nunca inicializa +0x39e50 y lo borra con delete virtual).
 static void *d_new(size_t n) {
@@ -971,11 +1135,61 @@ static void *d_new(size_t n) {
     }
     return p;
 }
-static void d___cxa_throw(void *obj, void *tinfo, void *dtor) {
-    fatal_error("throw de C++ del juego (SjLj de iOS no soportado): typeinfo 0x%08X",
-                (unsigned)((uintptr_t)tinfo - MACHO_SLIDE));
+static void d___cxa_throw(void *obj, void *tinfo, void (*dtor)(void *)) {
+    uintptr_t r4;
+    __asm__ volatile("mov %0, r4" : "=r"(r4));
+    uintptr_t lr = (uintptr_t)__builtin_return_address(0);
+    if (!is_guest_addr(lr) && r4 > 0x80000000u)
+        lr = ((uint32_t *)r4)[7];
+    if (obj) {
+        cxa_exc_hdr *h = (cxa_exc_hdr *)obj - 1;
+        if (h->magic == 0x45584350) {
+            h->tinfo = tinfo;
+            h->dtor = dtor;
+            h->rethrown = 0;
+        }
+    }
+    sjlj_unwind(obj, tinfo, lr);
 }
-static void *d___cxa_begin_catch(void *e) { return e; }
+static void d_sjlj_resume(void *obj) {
+    void *tinfo = NULL;
+    if (obj) {
+        cxa_exc_hdr *h = (cxa_exc_hdr *)obj - 1;
+        if (h->magic == 0x45584350) tinfo = h->tinfo;
+    }
+    sjlj_unwind(obj, tinfo, MACHO_SLIDE);
+}
+static void d___cxa_rethrow(void) {
+    void *obj = pthread_getspecific(sjlj_caught_key);
+    void *tinfo = NULL;
+    if (obj) {
+        cxa_exc_hdr *h = (cxa_exc_hdr *)obj - 1;
+        if (h->magic == 0x45584350) {
+            h->rethrown = 1;
+            tinfo = h->tinfo;
+        }
+    }
+    sjlj_unwind(obj, tinfo, MACHO_SLIDE);
+}
+static void *d___cxa_begin_catch(void *e) {
+    pthread_setspecific(sjlj_caught_key, e);
+    return e;
+}
+static void d___cxa_end_catch(void) {
+    void *e = pthread_getspecific(sjlj_caught_key);
+    pthread_setspecific(sjlj_caught_key, NULL);
+    if (!e) return;
+    cxa_exc_hdr *h = (cxa_exc_hdr *)e - 1;
+    if (h->magic == 0x45584350) {
+        if (h->rethrown) {
+            h->rethrown = 0;
+            return;
+        }
+        if (h->dtor)
+            call_guest((void *)h->dtor, (uint32_t)e, 0, 0, 0);
+        free(h);
+    }
+}
 static void d_noop(void) {}
 
 
@@ -1371,9 +1585,9 @@ const import_entry darwin_imports[] = {
     F(__cxa_guard_release, d___cxa_guard_release), F(__cxa_guard_abort, d___cxa_guard_abort),
     F(__cxa_pure_virtual, d___cxa_pure_virtual), F(__cxa_allocate_exception, d___cxa_allocate_exception),
     F(_Znwm, d_new), F(_Znam, d_new),
-    F(__cxa_throw, d___cxa_throw), F(__cxa_rethrow, d_sjlj_resume), F(__cxa_begin_catch, d___cxa_begin_catch),
-    F(__cxa_end_catch, d_noop), F(__cxa_free_exception, free), F(__gxx_personality_sj0, d_noop),
-    D(__dynamic_cast), F(_Unwind_SjLj_Register, d_sjlj_noop), F(_Unwind_SjLj_Unregister, d_sjlj_noop),
+    F(__cxa_throw, d___cxa_throw), F(__cxa_rethrow, d___cxa_rethrow), F(__cxa_begin_catch, d___cxa_begin_catch),
+    F(__cxa_end_catch, d___cxa_end_catch), F(__cxa_free_exception, d___cxa_free_exception), F(__gxx_personality_sj0, d_noop),
+    D(__dynamic_cast), F(_Unwind_SjLj_Register, d_sjlj_register), F(_Unwind_SjLj_Unregister, d_sjlj_unregister),
     F(_Unwind_SjLj_Resume, d_sjlj_resume), F(_Unwind_SjLj_RaiseException, d_sjlj_resume),
     // compiler-rt / libgcc (softfp = mismo ABI)
     F(__addsf3vfp, f_add), F(__subsf3vfp, f_sub), F(__mulsf3vfp, f_mul), F(__divsf3vfp, f_div),
@@ -1411,5 +1625,7 @@ void darwin_init(void) {
     d_stderrp = stderr;
     d_stdoutp = stdout;
     d_stdinp = stdin;
+    pthread_key_create(&sjlj_key, NULL);
+    pthread_key_create(&sjlj_caught_key, NULL);
     rune_init();
 }

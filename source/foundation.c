@@ -1558,16 +1558,29 @@ static id path_no_slash(const char *p) {
 static id b_mainBundle(id cls, SEL _c) { return main_bundle; }
 static id b_resourcePath(id self, SEL _c) { return path_no_slash(BUNDLE_PATH); }
 static id b_executablePath(id self, SEL _c) { return ns_str("/var/mobile/Applications/00000000-0000-0000-0000-000000000000/" PORT_EXEC ".app/" PORT_EXEC); } // iOS-style (= argv[0]); the game cuts it for its chdir (RS3)
+static const char *legacy_lproj_name(const char *code) {
+    if (!strncmp(code, "ja", 2)) return "Japanese";
+    if (!strncmp(code, "fr", 2)) return "French";
+    if (!strncmp(code, "es", 2)) return "Spanish";
+    if (!strncmp(code, "de", 2)) return "German";
+    if (!strncmp(code, "it", 2)) return "Italian";
+    if (!strncmp(code, "nl", 2)) return "Dutch";
+    if (!strncmp(code, "pt", 2)) return "Portuguese";
+    if (!strncmp(code, "ru", 2)) return "Russian";
+    if (!strncmp(code, "ko", 2)) return "Korean";
+    if (!strncmp(code, "zh", 2)) return "Chinese";
+    return "English";
+}
 static id b_pathForResource(id self, SEL _c, id name, id type, id dir) {
     char p[512];
     const char *n = ns_cstr(name), *t = ns_cstr(type), *d = dir ? ns_cstr(dir) : "";
     struct stat st;
-    // 1) carpeta pedida 2) <idioma>.lproj 3) en.lproj
-    const char *lp[] = {d, NULL, "en.lproj"};
-    char lproj[32];
-    snprintf(lproj, sizeof(lproj), "%s.lproj", lang_code);
-    lp[1] = lproj;
-    for (int i = 0; i < 3; i++) {
+    // 1) carpeta pedida 2) <idioma>.lproj 3) <Idioma>.lproj (iOS <= 3) 4) en.lproj 5) English.lproj
+    char lproj_iso[32], lproj_leg[32];
+    snprintf(lproj_iso, sizeof(lproj_iso), "%s.lproj", lang_code);
+    snprintf(lproj_leg, sizeof(lproj_leg), "%s.lproj", legacy_lproj_name(lang_code));
+    const char *lp[] = {d, lproj_iso, lproj_leg, "en.lproj", "English.lproj"};
+    for (int i = 0; i < 5; i++) {
         if (i && *d)
             break;
         snprintf(p, sizeof(p), BUNDLE_PATH "%s%s%s%s%s", lp[i], *lp[i] ? "/" : "", n, *t ? "." : "", t);

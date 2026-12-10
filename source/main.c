@@ -20,7 +20,7 @@
 #include "objc.h"
 #include "patch.h"
 
-int _newlib_heap_size_user = 300 * 1024 * 1024;
+int _newlib_heap_size_user = 224 * 1024 * 1024;
 unsigned int sceUserMainThreadStackSize = 2 * 1024 * 1024; // iOS: 1 MB el hilo principal
 
 void darwin_init(void);
@@ -79,8 +79,17 @@ int main(void) {
     if (sceIoGetstat("ur0:/data/libshacccg.suprx", &(SceIoStat){0}) < 0 &&
         sceIoGetstat("ur0:/data/external/libshacccg.suprx", &(SceIoStat){0}) < 0)
         fatal_error("Falta libshacccg.suprx (instalarlo con ShaRKBR33D)");
-    if (sceIoGetstat(BUNDLE_PATH PORT_EXEC, &(SceIoStat){0}) < 0)
+    if (sceIoGetstat(BUNDLE_PATH PORT_EXEC, &(SceIoStat){0}) < 0) {
+        l_error("No se encontró %s", BUNDLE_PATH PORT_EXEC);
+        l_info("Diagnóstico de %s:", DATA_PATH);
+        l_info("  DATA_PATH dir: %s", sceIoGetstat(DATA_PATH, &(SceIoStat){0}) >= 0 ? "OK" : "FALTA");
+        l_info("  rebase.bin: %s", sceIoGetstat(DATA_PATH "rebase.bin", &(SceIoStat){0}) >= 0 ? "OK" : "FALTA");
+        l_info("  binds.bin: %s", sceIoGetstat(DATA_PATH "binds.bin", &(SceIoStat){0}) >= 0 ? "OK" : "FALTA");
+        l_info("  nib.txt: %s", sceIoGetstat(DATA_PATH "nib.txt", &(SceIoStat){0}) >= 0 ? "OK" : "FALTA");
+        if (sceIoGetstat(DATA_PATH "Ridge.app/" PORT_EXEC, &(SceIoStat){0}) >= 0)
+            l_info("  Nota: se encontró %sRidge.app/%s (renombrar a game_app/)", DATA_PATH, PORT_EXEC);
         fatal_error("Falta " BUNDLE_PATH PORT_EXEC ": copiá la .app del IPA (tools/stage_data.sh + deploy_data.py)");
+    }
 
     SceAppUtilInitParam init;
     SceAppUtilBootParam boot;

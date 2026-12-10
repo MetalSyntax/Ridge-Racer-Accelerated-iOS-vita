@@ -50,7 +50,7 @@ static const CGAffineTransform IDENTITY = {1, 0, 0, 1, 0, 0};
 
 static objc_class *c_UIApplication, *c_UIView, *c_UIWindow, *c_CALayer, *c_CAEAGLLayer, *c_EAGLContext, *c_UIScreen,
     *c_UIDevice, *c_UIAccelerometer, *c_UIAcceleration, *c_UITouch, *c_UIEvent, *c_UIImage, *c_UIColor, *c_UIFont,
-    *c_UIAlertView, *c_UITextField, *c_UIViewController, *c_MPMoviePlayerController, *c_MPMusicPlayerController,
+    *c_UIAlertView, *c_UIActionSheet, *c_UITextField, *c_UIViewController, *c_MPMoviePlayerController, *c_MPMusicPlayerController,
     *c_UINibDecoder;
 static id the_app, app_delegate, main_screen, cur_device, accel_obj;
 
@@ -1022,6 +1022,30 @@ static const nmethod uialert_i[] = {
     NM("setDelegate:", al_setDelegate), NM("dismissWithClickedButtonIndex:animated:", v_noop),
     NM("setTitle:", v_noop), NM("setMessage:", v_noop), NM("setCancelButtonIndex:", v_noop), {0}};
 
+static id as_init(alert *self, SEL _c, id title, id delegate, id cancel, id destructive, id other, ...) {
+    self->title = objc_retain(title);
+    self->message = NULL;
+    self->delegate = delegate;
+    self->nbuttons = (cancel != NULL) + (destructive != NULL) + (other != NULL);
+    if (self->nbuttons < 2)
+        self->nbuttons = 2;
+    return self;
+}
+static id deferred_sheet;
+static void as_show(alert *self, SEL _c, id view) {
+    (void)view;
+    l_info("UIActionSheet: \"%s\" -> se confirma sola (botón 0)", ns_cstr(self->title));
+    objc_release(deferred_sheet);
+    deferred_sheet = objc_retain(self);
+}
+static const nmethod uiactionsheet_i[] = {
+    NM("initWithTitle:delegate:cancelButtonTitle:destructiveButtonTitle:otherButtonTitles:", as_init),
+    NM("showInView:", as_show), NM("showFromTabBar:", as_show), NM("showFromToolbar:", as_show),
+    NM("addButtonWithTitle:", al_addButton), NM("numberOfButtons", al_count),
+    NM("cancelButtonIndex", al_cancelIndex), NM("setDelegate:", al_setDelegate),
+    NM("setActionSheetStyle:", v_noop), NM("dismissWithClickedButtonIndex:animated:", v_noop),
+    NM("setTitle:", v_noop), NM("setCancelButtonIndex:", v_noop), {0}};
+
 static void glk_controller_loaded(id vc);
 static void set_outlet(id src, const char *label, id dst);
 static id vc_init(id self, SEL _c) { return self; }
@@ -1546,6 +1570,18 @@ void ui_runloop_tick(double max_wait) {
             MSG2(d, "alertView:didDismissWithButtonIndex:", a, 0);
         objc_release(a);
     }
+    if (deferred_sheet) {
+        id s = deferred_sheet;
+        deferred_sheet = NULL;
+        id d = ((alert *)s)->delegate;
+        if (d && objc_responds(d, sel_registerName("didPresentActionSheet:")))
+            MSG1(d, "didPresentActionSheet:", s);
+        if (d && objc_responds(d, sel_registerName("actionSheet:clickedButtonAtIndex:")))
+            MSG2(d, "actionSheet:clickedButtonAtIndex:", s, 0);
+        if (d && objc_responds(d, sel_registerName("actionSheet:didDismissWithButtonIndex:")))
+            MSG2(d, "actionSheet:didDismissWithButtonIndex:", s, 0);
+        objc_release(s);
+    }
     if (movie_autoplay) {
         id m = movie_autoplay;
         movie_autoplay = NULL;
@@ -1848,6 +1884,7 @@ void uikit_init(void) {
     c_UIColor = objc_define("UIColor", "NSObject", 4, uicolor_i, uicolor_c);
     c_UIFont = objc_define("UIFont", "NSObject", 8, NULL, uifont_c); // coretext.c: {isa, float size} y métodos reales
     c_UIAlertView = objc_define("UIAlertView", "UIView", sizeof(alert), uialert_i, NULL);
+    c_UIActionSheet = objc_define("UIActionSheet", "UIView", sizeof(alert), uiactionsheet_i, NULL);
     c_UIViewController = objc_define("UIViewController", "UIResponder", 4, uivc_i, NULL);
     c_UITextField = objc_define("UITextField", "UIView", sizeof(text_field), uitf_i, NULL);
     c_MPMoviePlayerController = objc_define("MPMoviePlayerController", "NSObject", 4, mpmovie_i, NULL);

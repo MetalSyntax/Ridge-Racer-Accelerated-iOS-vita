@@ -10,6 +10,7 @@
 #define PORT_SYSTEM_VERSION "3.1.3"    // MinimumOSVersion 3.0
 #define PORT_DEVICE_MACHINE "iPhone2,1" // 3GS
 #define GLES_POOL_MB 16
+#define PORT_GL_DIAG 0
 #define PORT_ACCEL_FROM_STICK 1        // carreras con tilt: el stick izquierdo inclina el teléfono
 #define PORT_SCREEN_W 320
 #define PORT_SCREEN_H 480

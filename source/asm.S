@@ -194,6 +194,15 @@ ml_longjmp:
     moveq   r0, #1
     bx      lr
 
+@ void ml_sjlj_longjmp(void **jbuf): salta al landing pad de SjLj (jbuf[0]=r7, jbuf[1]=pc, jbuf[2]=sp)
+    .global ml_sjlj_longjmp
+    .type ml_sjlj_longjmp, %function
+ml_sjlj_longjmp:
+    ldr     r7, [r0, #0]
+    ldr     r12, [r0, #4]
+    ldr     sp, [r0, #8]
+    bx      r12
+
 @ uint32_t objc_call_imp6(imp, self, sel, a, b, c, d, e, f): como objc_call_imp con 6 argumentos
 @ extra (p. ej. glkView:drawInRect: = vista + CGRect por valor).
     .global objc_call_imp6

@@ -18,6 +18,7 @@
 #include "input.h"
 #include "options.h"
 #include "log.h"
+#include "vita_menu.h"
 
 #define FINGERS 6
 #define BTN_FINGER0 2 // los botones usan dedos virtuales 2..9 (los reales, 0..1); uikit.c MAX_TOUCH = 11
@@ -149,9 +150,15 @@ static void logical_size(float *w, float *h) {
 }
 
 void input_poll(void) {
+    SceCtrlData pad;
+    sceCtrlPeekBufferPositive(0, &pad, 1);
     SceTouchData t;
     if (sceTouchPeek(SCE_TOUCH_PORT_FRONT, &t, 1) < 1)
         t.reportNum = 0;
+    if (vita_menu_tick(&pad, &t)) {
+        prev_buttons = pad.buttons;
+        return;
+    }
     // dos dedos como máximo (los juegos de 2009 rara vez usan más)
     for (int k = 0; k < 2; k++) {
         int found = -1;
@@ -185,8 +192,6 @@ void input_poll(void) {
         }
     }
 
-    SceCtrlData pad;
-    sceCtrlPeekBufferPositive(0, &pad, 1);
     stick_x = (pad.lx - 128) / 127.0f;
     stick_y = (pad.ly - 128) / 127.0f;
     if (stick_x > -0.12f && stick_x < 0.12f)
@@ -257,8 +262,5 @@ void input_poll(void) {
             steer = steer ? 0 : want; // cambiar de lado: soltar ahora, apoyar en el siguiente poll
         }
     }
-    // SELECT+START: menú de opciones de video (options.c; ahí también va la rotación)
-    if ((b & both) == both && (prev_buttons & both) != both)
-        options_open();
     prev_buttons = b;
 }
